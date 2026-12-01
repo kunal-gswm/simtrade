@@ -17,6 +17,10 @@
   <img alt="JUnit 5" src="https://img.shields.io/badge/Tests-165%20Passing-1B1D23?style=flat-square&logo=junit5&logoColor=34D399" />
 </p>
 
+<p align="center">
+  <strong>SimTrade 3.1.1</strong> · Paper Trading · Market Simulation · Order Execution
+</p>
+
 ---
 
 SimTrade is a paper-trading platform built on **Java 17**, **Vaadin Flow 24.3**, **Jakarta Servlet 6 / JSP 3.0**, **HikariCP**, and **MySQL 8**. Users start with a virtual cash balance of ₹1,00,000, inspect live simulated NSE equity quotes and OHLCV candlestick charts, submit paper orders (`MARKET`, `LIMIT`, `STOP_LOSS_MARKET`, `STOP_LOSS_LIMIT`, `TARGET`, and `BRACKET` with OCO exits), and track cash reservations, holdings, and realized/unrealized P&L in real time.
@@ -111,6 +115,8 @@ SimTrade is a paper-trading platform built on **Java 17**, **Vaadin Flow 24.3**,
 
 ## Architecture Overview
 
+SimTrade follows a layered Java web architecture.
+
 <p align="center">
   <img src="docs/assets/illustrations/architecture.svg" alt="SimTrade 3.1.1 System Architecture" width="840" />
 </p>
@@ -136,8 +142,10 @@ SimTrade is a paper-trading platform built on **Java 17**, **Vaadin Flow 24.3**,
 | Connection Pool | HikariCP | 5.1.0 |
 | Database | MySQL (InnoDB) | 8.0+ |
 | JDBC Driver | MySQL Connector/J | 8.4.0 |
-| Build Tool | Apache Maven | 3.8+ |
+| Build Tool | Apache Maven | 3.9+ |
 | Application Server | Apache Tomcat | 10.1 |
+| Charting | TradingView Lightweight Charts | 4.1.3 |
+| Market Data | DhanHQ v2 WebSocket adapter / Simulator | Optional |
 | Testing | JUnit Jupiter | 5.10.2 |
 
 ---
@@ -195,6 +203,34 @@ To enable the optional read-only DhanHQ v2 WebSocket adapter, configure environm
 
 `MarketDataConnectionManager` enforces a strict 11-state connection machine (`NOT_CONFIGURED` through `LIVE` and `STALE`), secret redaction in logs/status messages, and stale-quote order rejection. **Authenticated production DhanHQ market-data delivery remains NOT VERIFIED** in this environment because live broker credentials are not provisioned here.
 
+The exact port and context path depend on your Tomcat configuration.
+
+---
+
+## Market Data Configuration
+
+SimTrade supports a simulated market-data mode and includes a DhanHQ v2 WebSocket integration.
+
+### Simulation mode
+
+The simulator generates market prices for paper-trading and development workflows.
+
+### DhanHQ integration
+
+The DhanHQ adapter supports the WebSocket connection and market-data packet processing workflow.
+
+To use authenticated provider data:
+
+- Obtain valid DhanHQ credentials through the provider.
+- Configure credentials using the application's supported external configuration mechanism.
+- Never hardcode credentials or commit them to Git.
+- Verify authentication and subscription success.
+- Confirm actual incoming provider ticks before treating the feed as live.
+
+**Current verification status:** Authenticated production DhanHQ market-data delivery is not yet verified.
+
+SimTrade does not send orders to DhanHQ or any other broker.
+
 ---
 
 ## Testing
@@ -247,6 +283,8 @@ simtrade/
 │   └── test/java/com/project/trading/   # JUnit 5 test suite (165 tests)
 └── pom.xml                     # Maven & Vaadin production build configuration
 ```
+
+The directory listing is representative. Consult the repository for the complete current package structure.
 
 ---
 
