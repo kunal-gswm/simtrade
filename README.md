@@ -251,6 +251,16 @@ simtrade/
 
 ---
 
+## Documentation
+
+- **Documentation Index:** [docs/README.md](docs/README.md)
+- **Architecture:** [Architecture Map](docs/architecture/SIMTRADE_ARCHITECTURE_MAP.md) | [SimTrade 2.0 Architecture](docs/architecture.md)
+- **Latest Release (3.1.1):** [SimTrade 3.1.1 Patch Report](docs/releases/3.1/SIMTRADE_3_1_1_PATCH_REPORT.md)
+- **Historical Releases:** [Release Index](docs/releases/README.md)
+- **Latest Audit:** [Full Engineering & Production Readiness Audit (2026-12-01)](docs/audits/2026-12-01/SIMTRADE_FULL_AUDIT_REPORT.md)
+
+---
+
 ## License
 
 No license file has been specified for this repository. All rights are reserved by the author unless otherwise stated.
