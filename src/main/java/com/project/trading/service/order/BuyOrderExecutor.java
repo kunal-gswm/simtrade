@@ -8,6 +8,7 @@ import com.project.trading.model.Stock;
 import com.project.trading.model.Trade;
 import com.project.trading.model.TradeType;
 import com.project.trading.model.User;
+import com.project.trading.order.dao.ReservationDAO;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -15,6 +16,8 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 public class BuyOrderExecutor extends AbstractOrderExecutor {
+
+    private final ReservationDAO reservationDAO = new ReservationDAO();
 
     @Override
     public Trade execute(Connection c, long userId, long stockId, int qty) throws AppException, SQLException {
@@ -26,9 +29,11 @@ public class BuyOrderExecutor extends AbstractOrderExecutor {
         }
         
         BigDecimal total = stock.getPrice().multiply(new BigDecimal(qty)).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal reservedFunds = reservationDAO.getTotalReservedFunds(c, userId);
+        BigDecimal availableCash = user.getCashBalance().subtract(reservedFunds).setScale(2, RoundingMode.HALF_UP);
         
-        if (user.getCashBalance().compareTo(total) < 0) {
-            throw new InsufficientBalanceException(user.getCashBalance(), total);
+        if (availableCash.compareTo(total) < 0) {
+            throw new InsufficientBalanceException(availableCash, total);
         }
         
         userDAO.adjustCash(c, userId, total.negate());

@@ -294,9 +294,11 @@ public class FailureAndConcurrencyAuditTest {
         assertEquals(9, failCount, "9 concurrent attempts must be rejected with insufficient funds");
 
         var summary = portfolioService.getSummaryForUser(3L);
+        BigDecimal expectedReserved = new BigDecimal("15000.00")
+                .add(new com.project.trading.order.service.SimulationCostModel().calculateTotalFees(new BigDecimal("15000.00")));
         assertEquals(new BigDecimal("21600.00"), summary.cash);
-        assertEquals(new BigDecimal("15000.00"), summary.reservedCash);
-        assertEquals(new BigDecimal("6600.00"), summary.availableCash);
+        assertEquals(expectedReserved, summary.reservedCash);
+        assertEquals(new BigDecimal("21600.00").subtract(expectedReserved), summary.availableCash);
         assertTrue(summary.availableCash.compareTo(BigDecimal.ZERO) >= 0, "Available cash must never be negative");
     }
 }

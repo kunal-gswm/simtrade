@@ -14,8 +14,7 @@ public class LogoutServlet extends BaseServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        SessionUtil.logout(req);
-        redirect(req, resp, "/login");
+        resp.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Logout requires POST with CSRF token.");
     }
 
     @Override

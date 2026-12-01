@@ -100,6 +100,7 @@ public class LoginView extends Div {
                 securityService.authenticate(username.getValue(), password.getValue());
                 UI.getCurrent().navigate("ui/dashboard");
             } catch (AuthenticationException ex) {
+                errorMsg.setText(ex.getMessage());
                 errorMsg.getStyle().set("display", "block");
                 loginButton.setEnabled(true);
                 loginButton.setText("Authorize Access");

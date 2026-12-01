@@ -61,11 +61,13 @@ public class PortfolioAccountingTest {
         assertNotNull(placed);
 
         var summary = portfolioService.getSummaryForUser(3L);
+        BigDecimal expectedReserved = new BigDecimal("14000.00")
+                .add(new com.project.trading.order.service.SimulationCostModel().calculateTotalFees(new BigDecimal("14000.00")));
 
         // Cash balance remains intact in account
         assertEquals(new BigDecimal("21600.00"), summary.cash);
-        assertEquals(new BigDecimal("14000.00"), summary.reservedCash);
-        assertEquals(new BigDecimal("7600.00"), summary.availableCash);
+        assertEquals(expectedReserved, summary.reservedCash);
+        assertEquals(new BigDecimal("21600.00").subtract(expectedReserved), summary.availableCash);
 
         // Invariant holds
         BigDecimal expectedEquity = summary.cash.add(summary.totalCurrentValue);

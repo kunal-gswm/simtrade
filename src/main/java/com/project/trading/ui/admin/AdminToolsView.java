@@ -159,7 +159,12 @@ public class AdminToolsView extends VerticalLayout {
         toggleFaultBtn.getElement().removeAttribute("theme");
 
         toggleFaultBtn.addClickListener(e -> {
-            FaultInjector.failMidTrade = !FaultInjector.failMidTrade;
+            if (!FaultInjector.isEnabled()) {
+                showError("Fault injection is disabled in production mode.");
+                updateFaultUI();
+                return;
+            }
+            FaultInjector.setFailMidTrade(!FaultInjector.failMidTrade);
             if (FaultInjector.failMidTrade) {
                 showError("Fault Injector ACTIVE: Next simulated trade will intentionally fail and roll back.");
             } else {
@@ -179,7 +184,15 @@ public class AdminToolsView extends VerticalLayout {
     }
 
     private void updateFaultUI() {
-        if (FaultInjector.failMidTrade) {
+        if (!FaultInjector.isEnabled()) {
+            faultStatus.setText("DISABLED (PROD)");
+            faultStatus.removeClassName("st-badge-sell");
+            faultStatus.addClassName("st-badge-sector");
+            toggleFaultBtn.setText("Disabled in Production");
+            toggleFaultBtn.setEnabled(false);
+            toggleFaultBtn.removeClassName("st-btn-sell");
+            toggleFaultBtn.addClassName("st-btn-secondary");
+        } else if (FaultInjector.failMidTrade) {
             faultStatus.setText("INJECTOR ENGAGED");
             faultStatus.removeClassName("st-badge-sector");
             faultStatus.addClassName("st-badge-sell");

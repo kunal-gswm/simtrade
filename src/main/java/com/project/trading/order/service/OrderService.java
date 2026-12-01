@@ -11,6 +11,7 @@ import com.project.trading.exception.InvalidOrderException;
 import com.project.trading.marketdata.model.MarketQuote;
 import com.project.trading.marketdata.service.MarketDataConnectionManager;
 import com.project.trading.model.Holding;
+import com.project.trading.model.MarketSessionCalendar;
 import com.project.trading.model.Stock;
 import com.project.trading.model.User;
 import com.project.trading.order.dao.FillDAO;
@@ -23,12 +24,16 @@ import com.project.trading.order.model.OrderEvent;
 import com.project.trading.order.model.OrderSide;
 import com.project.trading.order.model.OrderStatus;
 import com.project.trading.order.model.OrderType;
+import com.project.trading.order.model.OrderValidity;
 import com.project.trading.util.DBConnection;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.util.List;
 
 public class OrderService {
@@ -40,6 +45,7 @@ public class OrderService {
     private final HoldingDAO holdingDAO;
     private final StockDAO stockDAO;
     private final PaperExecutionEngine executionEngine;
+    private final SimulationCostModel costModel = new SimulationCostModel();
 
     // Institutional Risk Limit Parameters
     public static final BigDecimal MAX_ORDER_VALUE = new BigDecimal("5000000.00"); // ₹50 Lakhs
@@ -108,14 +114,24 @@ public class OrderService {
                     }
                 }
 
-                // 4. Handle Reservations
+                // 4. Handle Reservations & Expiry Metadata
+                if (order.getValidity() == OrderValidity.DAY && order.getExpiryTime() == null) {
+                    order.setExpiryTime(calculateDayExpiry(Instant.now()));
+                }
+
                 if (order.getSide() == OrderSide.BUY) {
                     BigDecimal existingReserved = reservationDAO.getTotalReservedFunds(c, user.getId());
                     BigDecimal availableCash = user.getCashBalance().subtract(existingReserved).setScale(2, RoundingMode.HALF_UP);
 
-                    // Add 1% safety buffer for MARKET orders to protect against adverse slippage
-                    BigDecimal bufferMultiplier = order.getOrderType() == OrderType.MARKET ? new BigDecimal("1.01") : BigDecimal.ONE;
-                    BigDecimal requiredReservation = estimatedTurnover.multiply(bufferMultiplier).setScale(2, RoundingMode.HALF_UP);
+                    // Reserve full estimated turnover + simulated brokerage/taxes
+                    // Apply 1% slippage buffer to MARKET and STOP_LOSS_MARKET BUY orders
+                    BigDecimal estimatedFees = costModel.calculateTotalFees(estimatedTurnover);
+                    boolean needsSlippageBuffer = order.getOrderType() == OrderType.MARKET
+                            || order.getOrderType() == OrderType.STOP_LOSS_MARKET;
+                    BigDecimal baseTurnover = needsSlippageBuffer
+                            ? estimatedTurnover.multiply(new BigDecimal("1.01")).setScale(2, RoundingMode.HALF_UP)
+                            : estimatedTurnover;
+                    BigDecimal requiredReservation = baseTurnover.add(estimatedFees).setScale(2, RoundingMode.HALF_UP);
 
                     if (availableCash.compareTo(requiredReservation) < 0) {
                         throw new InsufficientBalanceException(availableCash, requiredReservation);
@@ -157,11 +173,17 @@ public class OrderService {
                 }
 
                 c.commit();
+                executionEngine.markStockActive(order.getStockId());
 
-                // 5. If this is a MARKET order, immediately trigger execution engine evaluation
+                // 5. Evaluate immediately if a fresh quote is available
                 MarketQuote latest = MarketDataConnectionManager.getInstance().getLatestQuote(order.getStockId());
                 if (latest != null && !latest.isStale()) {
                     executionEngine.evaluateSingleOrder(latest, order.getId());
+                }
+
+                // 6. Enforce Immediate-Or-Cancel (IOC): cancel any unfilled remainder immediately
+                if (order.getValidity() == OrderValidity.IOC) {
+                    cancelUnfilledIocRemainder(order.getId());
                 }
 
                 return orderDAO.findById(c, order.getId());
@@ -304,6 +326,9 @@ public class OrderService {
                 }
             }
             case BRACKET -> {
+                if (order.getSide() != OrderSide.BUY) {
+                    throw new InvalidOrderException("Bracket orders are currently supported for BUY entry only.");
+                }
                 if (order.getTargetPrice() == null || order.getTargetPrice().compareTo(BigDecimal.ZERO) <= 0) {
                     throw new InvalidOrderException("Target price is required for Bracket order");
                 }
@@ -312,6 +337,45 @@ public class OrderService {
                 }
             }
             case MARKET -> {}
+        }
+    }
+
+    /**
+     * Computes the NSE session close (15:30 IST) for a DAY order placed at `now`.
+     * If placed on a non-trading day or at/after 15:30 IST, anchors to the next trading day's 15:30 IST close.
+     */
+    public static Instant calculateDayExpiry(Instant now) {
+        ZonedDateTime ist = now.atZone(MarketSessionCalendar.ZONE_IST);
+        LocalDate date = ist.toLocalDate();
+        if (!MarketSessionCalendar.isTradingDay(date) || !ist.toLocalTime().isBefore(MarketSessionCalendar.SESSION_CLOSE)) {
+            date = MarketSessionCalendar.getNextTradingDay(date);
+        }
+        return date.atTime(MarketSessionCalendar.SESSION_CLOSE).atZone(MarketSessionCalendar.ZONE_IST).toInstant();
+    }
+
+    private void cancelUnfilledIocRemainder(long orderId) throws SQLException {
+        try (Connection c = DBConnection.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                Order locked = orderDAO.findByIdForUpdate(c, orderId);
+                if (locked != null && !locked.getStatus().isTerminal()) {
+                    String reason = locked.getFilledQuantity() > 0
+                            ? "IOC: Unfilled remainder (" + locked.getRemainingQuantity() + ") cancelled immediately"
+                            : "IOC: No immediate fill available; order cancelled";
+                    orderDAO.updateStatus(c, orderId, OrderStatus.CANCELLED, reason);
+                    if (locked.getSide() == OrderSide.BUY) {
+                        reservationDAO.releaseReservedFunds(c, orderId);
+                    } else {
+                        reservationDAO.releaseReservedHoldings(c, orderId);
+                    }
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
         }
     }
 

@@ -3,6 +3,7 @@ package com.project.trading.order;
 import com.project.trading.DBCreator;
 import com.project.trading.marketdata.model.MarketDataSource;
 import com.project.trading.marketdata.model.MarketQuote;
+import com.project.trading.marketdata.service.MarketDataConnectionManager;
 import com.project.trading.order.dao.FillDAO;
 import com.project.trading.order.dao.OrderDAO;
 import com.project.trading.order.engine.PaperExecutionEngine;
@@ -37,6 +38,7 @@ public class PaperExecutionEngineTest {
 
     @BeforeEach
     public void setup() throws Exception {
+        MarketDataConnectionManager.getInstance().setProvider(null);
         DBCreator.main(null);
         engine = new PaperExecutionEngine();
         orderService = new OrderService();

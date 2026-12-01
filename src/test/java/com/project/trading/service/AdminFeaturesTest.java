@@ -102,6 +102,7 @@ public class AdminFeaturesTest {
         User user = userService.getById(2);
         BigDecimal initialCash = user.getCashBalance();
         
+        System.setProperty("simtrade.faultInjector.enabled", "true");
         FaultInjector.failMidTrade = true;
         try {
             assertThrows(RuntimeException.class, () -> {
@@ -109,6 +110,7 @@ public class AdminFeaturesTest {
             });
         } finally {
             FaultInjector.failMidTrade = false;
+            System.clearProperty("simtrade.faultInjector.enabled");
         }
 
         // Cash should be unchanged

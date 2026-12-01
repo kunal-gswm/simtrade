@@ -58,13 +58,15 @@ public class OrderServiceTest {
         assertEquals(10, placed.getRemainingQuantity());
 
         try (Connection c = DBConnection.getConnection()) {
+            BigDecimal expectedReserved = new BigDecimal("28000.00")
+                    .add(new com.project.trading.order.service.SimulationCostModel().calculateTotalFees(new BigDecimal("28000.00")));
             BigDecimal reserved = reservationDAO.getTotalReservedFunds(c, 2L);
-            assertEquals(new BigDecimal("28000.00"), reserved, "Reserved funds must equal limit_price * quantity");
+            assertEquals(expectedReserved, reserved, "Reserved funds must equal limit_price * quantity + estimated fees");
 
             var summary = portfolioService.getSummaryForUser(2L);
             assertEquals(new BigDecimal("100000.00"), summary.cash, "Total cash balance must not change on reservation");
-            assertEquals(new BigDecimal("28000.00"), summary.reservedCash);
-            assertEquals(new BigDecimal("72000.00"), summary.availableCash, "Available cash must be total cash - reserved funds");
+            assertEquals(expectedReserved, summary.reservedCash);
+            assertEquals(new BigDecimal("100000.00").subtract(expectedReserved), summary.availableCash, "Available cash must be total cash - reserved funds");
         }
     }
 

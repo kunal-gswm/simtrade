@@ -29,7 +29,8 @@ public class AdminPricesServlet extends BaseServlet {
         PriceSimulator simulator = (PriceSimulator) getServletContext().getAttribute(AppContextListener.SIMULATOR_ATTR);
         boolean simulatorRunning = simulator != null && simulator.isRunning();
         req.setAttribute("simulatorRunning", simulatorRunning);
-        req.setAttribute("faultOn", FaultInjector.failMidTrade);
+        req.setAttribute("faultOn", FaultInjector.isEnabled() && FaultInjector.failMidTrade);
+        req.setAttribute("faultEnabled", FaultInjector.isEnabled());
 
         forward(req, resp, "admin/prices.jsp");
     }
@@ -82,7 +83,11 @@ public class AdminPricesServlet extends BaseServlet {
                     break;
                 }
                 case "fault": {
-                    FaultInjector.failMidTrade = !FaultInjector.failMidTrade;
+                    if (!FaultInjector.isEnabled()) {
+                        resp.sendError(HttpServletResponse.SC_FORBIDDEN, "Fault injection is disabled in production.");
+                        return;
+                    }
+                    FaultInjector.setFailMidTrade(!FaultInjector.failMidTrade);
                     if (FaultInjector.failMidTrade) {
                         flashSuccess(req, "Fault injection ENABLED: Trades will fail mid-transaction to demonstrate ACID rollback.");
                     } else {

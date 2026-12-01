@@ -400,9 +400,9 @@ public class PortfolioView extends Div {
         // Available Shares
         Div sharesRow = new Div();
         sharesRow.addClassName("st-dialog-row");
-        Span sharesLabel = new Span("Held Shares");
+        Span sharesLabel = new Span("Available Shares (Held: " + row.quantity + ")");
         sharesLabel.addClassName("st-dialog-row-label");
-        Span sharesVal = new Span(String.valueOf(row.quantity));
+        Span sharesVal = new Span(String.valueOf(row.availableQuantity));
         sharesVal.addClassName("st-dialog-row-value");
         sharesRow.add(sharesLabel, sharesVal);
 
@@ -418,9 +418,9 @@ public class PortfolioView extends Div {
         // Quantity Input
         IntegerField qtyField = new IntegerField("Quantity to Sell (Shares)");
         qtyField.setMin(1);
-        qtyField.setMax(row.quantity);
+        qtyField.setMax(Math.max(1, row.availableQuantity));
         qtyField.setStepButtonsVisible(true);
-        qtyField.setValue(1);
+        qtyField.setValue(row.availableQuantity > 0 ? 1 : 0);
         qtyField.setRequiredIndicatorVisible(true);
         qtyField.setWidthFull();
         qtyField.getStyle().set("margin-top", "10px");
@@ -459,8 +459,8 @@ public class PortfolioView extends Div {
 
         confirmBtn.addClickListener(e -> {
             Integer qty = qtyField.getValue();
-            if (qty == null || qty < 1 || qty > row.quantity) {
-                Notification.show("Please enter a valid share quantity (1-" + row.quantity + ").", 3000, Notification.Position.MIDDLE)
+            if (qty == null || qty < 1 || qty > row.availableQuantity) {
+                Notification.show("Please enter a valid unreserved share quantity (1-" + row.availableQuantity + ").", 3000, Notification.Position.MIDDLE)
                         .addThemeVariants(NotificationVariant.LUMO_ERROR);
                 return;
             }

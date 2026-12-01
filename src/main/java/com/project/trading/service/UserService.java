@@ -9,6 +9,7 @@ import com.project.trading.model.Role;
 import com.project.trading.model.User;
 import com.project.trading.model.UserStatus;
 import com.project.trading.util.DBConnection;
+import com.project.trading.util.LoginRateLimiter;
 import com.project.trading.util.PasswordUtil;
 import com.project.trading.util.Validator;
 
@@ -72,7 +73,17 @@ public class UserService {
     }
 
     public User login(String username, String password) throws AuthenticationException {
+        return login(username, password, "local");
+    }
+
+    public User login(String username, String password, String clientIp) throws AuthenticationException {
+        LoginRateLimiter limiter = LoginRateLimiter.getInstance();
+        if (limiter.isBlocked(username, clientIp)) {
+            throw new AuthenticationException("Too many failed login attempts. Please try again later.");
+        }
+
         if (username == null || username.trim().isEmpty() || password == null || password.isEmpty()) {
+            limiter.recordFailure(username, clientIp);
             throw new AuthenticationException("Invalid username or password.");
         }
 
@@ -80,13 +91,16 @@ public class UserService {
             User user = userDAO.findByUsername(c, username.trim());
             if (user == null || !PasswordUtil.verify(password.toCharArray(), user.getPasswordHash())) {
                 // Same message for unknown user and wrong password (prevents username enumeration)
+                limiter.recordFailure(username, clientIp);
                 throw new AuthenticationException("Invalid username or password.");
             }
 
             if (user.getStatus() == UserStatus.BLOCKED) {
+                limiter.recordFailure(username, clientIp);
                 throw new AuthenticationException("Account blocked.");
             }
 
+            limiter.recordSuccess(username, clientIp);
             return user;
         } catch (SQLException e) {
             throw new DataAccessException("Login failed due to a database error.", e);

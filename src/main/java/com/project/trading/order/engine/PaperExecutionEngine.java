@@ -51,7 +51,11 @@ public class PaperExecutionEngine implements MarketDataListener {
     private final TradeDAO tradeDAO;
     private final SimulationCostModel costModel;
 
+    private record StockActiveState(boolean active, long generation) {}
+
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private final java.util.concurrent.ConcurrentHashMap<Long, StockActiveState> stockActiveStates = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile boolean activeStockCacheInitialized = false;
 
     private static final PaperExecutionEngine INSTANCE = new PaperExecutionEngine();
 
@@ -77,13 +81,38 @@ public class PaperExecutionEngine implements MarketDataListener {
 
     public synchronized void start() {
         if (running.compareAndSet(false, true)) {
+            refreshActiveStocks();
             MarketDataConnectionManager.getInstance().addGlobalListener(this);
+        }
+    }
+
+    public void markStockActive(long stockId) {
+        stockActiveStates.compute(stockId, (id, existing) ->
+                new StockActiveState(true, existing == null ? 1L : existing.generation() + 1L));
+    }
+
+    public boolean isStockCachedActive(long stockId) {
+        StockActiveState state = stockActiveStates.get(stockId);
+        return state != null && state.active();
+    }
+
+    public void refreshActiveStocks() {
+        try (Connection c = DBConnection.getConnection()) {
+            java.util.Set<Long> dbActive = orderDAO.findActiveStockIds(c);
+            for (Long id : dbActive) {
+                markStockActive(id);
+            }
+            activeStockCacheInitialized = true;
+        } catch (SQLException e) {
+            activeStockCacheInitialized = false;
         }
     }
 
     public synchronized void stop() {
         if (running.compareAndSet(true, false)) {
             MarketDataConnectionManager.getInstance().removeGlobalListener(this);
+            activeStockCacheInitialized = false;
+            stockActiveStates.clear();
         }
     }
 
@@ -93,10 +122,14 @@ public class PaperExecutionEngine implements MarketDataListener {
 
     @Override
     public void onQuote(MarketQuote quote) {
-        if (quote == null || quote.ltp() == null || quote.isStale()) {
+        if (!running.get() || quote == null || quote.ltp() == null || quote.isStale()) {
             return;
         }
         evaluateEligibleOrders(quote);
+    }
+
+    protected List<Order> queryActiveOrdersForStock(Connection c, long stockId) throws SQLException {
+        return orderDAO.findActiveByStock(c, stockId);
     }
 
     /**
@@ -104,9 +137,20 @@ public class PaperExecutionEngine implements MarketDataListener {
      */
     public void evaluateEligibleOrders(MarketQuote quote) {
         long stockId = quote.stockId();
+        StockActiveState observed = stockActiveStates.get(stockId);
+        if (activeStockCacheInitialized && (observed == null || !observed.active())) {
+            return;
+        }
+        long observedGen = observed != null ? observed.generation() : 0L;
+
         try (Connection c = DBConnection.getConnection()) {
-            List<Order> activeOrders = orderDAO.findActiveByStock(c, stockId);
+            List<Order> activeOrders = queryActiveOrdersForStock(c, stockId);
             if (activeOrders.isEmpty()) {
+                // Only mark inactive if no concurrent markStockActive() advanced the generation
+                stockActiveStates.computeIfPresent(stockId, (id, current) ->
+                        current.generation() == observedGen
+                                ? new StockActiveState(false, current.generation())
+                                : current);
                 return;
             }
 
@@ -172,7 +216,8 @@ public class PaperExecutionEngine implements MarketDataListener {
                             boolean triggered = (order.getSide() == OrderSide.SELL && ltp.compareTo(order.getTriggerPrice()) <= 0)
                                     || (order.getSide() == OrderSide.BUY && ltp.compareTo(order.getTriggerPrice()) >= 0);
                             if (triggered) {
-                                orderDAO.recordEvent(c, order.getId(), OrderStatus.TRIGGER_PENDING.name(), OrderStatus.OPEN.name(), "SL-M triggered at " + ltp);
+                                orderDAO.updateStatus(c, order.getId(), OrderStatus.OPEN, "SL-M triggered at " + ltp);
+                                order.setStatus(OrderStatus.OPEN);
                                 BigDecimal fillPrice = order.getSide() == OrderSide.BUY ? ask : bid;
                                 fillPrice = costModel.applySlippage(fillPrice, order.getSide() == OrderSide.BUY);
                                 executeFill(c, order, fillPrice, order.getRemainingQuantity(), quote.exchangeTimestamp());
@@ -264,9 +309,23 @@ public class PaperExecutionEngine implements MarketDataListener {
         recordedTrade.setPrice(fillPrice);
         recordedTrade.setTotalAmount(grossAmount);
 
+        int newFilled = order.getFilledQuantity() + fillQty;
+        int newRemaining = order.getQuantity() - newFilled;
+        OrderStatus nextStatus = newRemaining == 0 ? OrderStatus.FILLED : OrderStatus.PARTIALLY_FILLED;
+
+        BigDecimal prevFilledVal = (order.getAverageFillPrice() != null && order.getFilledQuantity() > 0)
+                ? order.getAverageFillPrice().multiply(new BigDecimal(order.getFilledQuantity()))
+                : BigDecimal.ZERO;
+        BigDecimal newAvgFillPrice = prevFilledVal.add(grossAmount)
+                .divide(new BigDecimal(newFilled), 2, RoundingMode.HALF_UP);
+
         // Handle BUY side accounting
         if (order.getSide() == OrderSide.BUY) {
             BigDecimal totalDebit = grossAmount.add(totalFees);
+            if (user.getCashBalance().compareTo(totalDebit) < 0) {
+                throw new SQLException("Insufficient cash balance for fill on order #" + order.getId()
+                        + ": available=" + user.getCashBalance() + ", required=" + totalDebit);
+            }
             userDAO.adjustCash(c, user.getId(), totalDebit.negate());
 
             // Update holdings
@@ -286,8 +345,12 @@ public class PaperExecutionEngine implements MarketDataListener {
                 holdingDAO.update(c, user.getId(), order.getStockId(), newTotalQty, newAvg);
             }
 
-            // Commit/Release funds reservation
-            reservationDAO.commitReservedFunds(c, order.getId());
+            // Commit on full fill, or reduce remaining reservation on partial fill
+            if (nextStatus == OrderStatus.FILLED) {
+                reservationDAO.commitReservedFunds(c, order.getId());
+            } else {
+                reservationDAO.adjustReservedFundsForPartialFill(c, order.getId(), totalDebit);
+            }
 
             // Record Trade in trades table
             recordedTrade.setType(TradeType.BUY);
@@ -301,24 +364,32 @@ public class PaperExecutionEngine implements MarketDataListener {
 
         } else {
             // Handle SELL side accounting
+            Holding h = holdingDAO.findForUpdate(c, user.getId(), order.getStockId());
+            if (h == null || h.getQuantity() < fillQty) {
+                int held = h == null ? 0 : h.getQuantity();
+                throw new SQLException("Insufficient holdings for SELL fill on order #" + order.getId()
+                        + ": held=" + held + ", fillQty=" + fillQty);
+            }
+
             BigDecimal netCredit = grossAmount.subtract(totalFees);
             userDAO.adjustCash(c, user.getId(), netCredit);
 
-            Holding h = holdingDAO.findForUpdate(c, user.getId(), order.getStockId());
-            BigDecimal avgBuyPrice = (h != null && h.getAvgBuyPrice() != null) ? h.getAvgBuyPrice() : fillPrice;
+            BigDecimal avgBuyPrice = h.getAvgBuyPrice() != null ? h.getAvgBuyPrice() : fillPrice;
             BigDecimal realizedPnl = fillPrice.subtract(avgBuyPrice).multiply(new BigDecimal(fillQty)).subtract(totalFees).setScale(2, RoundingMode.HALF_UP);
 
-            if (h != null) {
-                int newQty = h.getQuantity() - fillQty;
-                if (newQty <= 0) {
-                    holdingDAO.delete(c, user.getId(), order.getStockId());
-                } else {
-                    holdingDAO.update(c, user.getId(), order.getStockId(), newQty, h.getAvgBuyPrice());
-                }
+            int newQty = h.getQuantity() - fillQty;
+            if (newQty <= 0) {
+                holdingDAO.delete(c, user.getId(), order.getStockId());
+            } else {
+                holdingDAO.update(c, user.getId(), order.getStockId(), newQty, h.getAvgBuyPrice());
             }
 
-            // Commit/Release holdings reservation
-            reservationDAO.commitReservedHoldings(c, order.getId());
+            // Commit on full fill, or reduce remaining reservation on partial fill
+            if (nextStatus == OrderStatus.FILLED) {
+                reservationDAO.commitReservedHoldings(c, order.getId());
+            } else {
+                reservationDAO.adjustReservedHoldingsForPartialFill(c, order.getId(), newRemaining);
+            }
 
             // Record Trade in trades table
             recordedTrade.setType(TradeType.SELL);
@@ -331,21 +402,19 @@ public class PaperExecutionEngine implements MarketDataListener {
             }
         }
 
-        // Update Order Fill Progress
-        int newFilled = order.getFilledQuantity() + fillQty;
-        int newRemaining = order.getQuantity() - newFilled;
-        OrderStatus nextStatus = newRemaining == 0 ? OrderStatus.FILLED : OrderStatus.PARTIALLY_FILLED;
-        orderDAO.updateFillProgress(c, order.getId(), newFilled, newRemaining, fillPrice, nextStatus);
+        // Update Order Fill Progress through central OrderStateMachine
+        orderDAO.updateFillProgress(c, order.getId(), newFilled, newRemaining, newAvgFillPrice, nextStatus);
+        order.setFilledQuantity(newFilled);
+        order.setRemainingQuantity(newRemaining);
+        order.setAverageFillPrice(newAvgFillPrice);
+        order.setStatus(nextStatus);
 
         // Broadcast trade update to Vaadin UI push sessions
         MarketDataBroadcaster.broadcastTrade(recordedTrade);
     }
 
     private void spawnBracketExitOrders(Connection c, Order parent, int fillQty, BigDecimal entryPrice) throws SQLException {
-        // Reserve holdings for exit orders
-        reservationDAO.reserveHoldings(c, parent.getId(), parent.getUserId(), parent.getStockId(), fillQty);
-
-        // 1. Target Exit Order
+        // 1. Target Exit Order (reserves holdings for the OCO bracket group)
         Order targetOrder = new Order();
         targetOrder.setUserId(parent.getUserId());
         targetOrder.setStockId(parent.getStockId());

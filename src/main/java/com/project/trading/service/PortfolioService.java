@@ -77,9 +77,10 @@ public class PortfolioService {
             BigDecimal realizedPnl = tradeDAO.sumRealizedPnl(c, userId);
             BigDecimal reservedCash = reservationDAO.getTotalReservedFunds(c, userId);
             BigDecimal totalFees = fillDAO.sumFeesByUser(c, userId);
+            java.util.Map<Long, Integer> reservedHoldingsMap = reservationDAO.getReservedHoldingsMap(c, userId);
 
             Portfolio portfolio = new Portfolio((int) userId, user.getCashBalance(), holdings);
-            return buildSummary(portfolio, realizedPnl, reservedCash, totalFees);
+            return buildSummary(portfolio, realizedPnl, reservedCash, totalFees, reservedHoldingsMap);
         } catch (SQLException e) {
             throw new DataAccessException("Failed to load portfolio summary from database.", e);
         }
@@ -117,6 +118,16 @@ public class PortfolioService {
      * reserved cash, and fees.
      */
     public PortfolioSummary buildSummary(Portfolio portfolio, BigDecimal realizedPnl, BigDecimal reservedCash, BigDecimal totalFees) {
+        java.util.Map<Long, Integer> reservedHoldingsMap = Collections.emptyMap();
+        if (portfolio.getUserId() > 0 && !portfolio.getHoldings().isEmpty()) {
+            try (Connection c = DBConnection.getConnection()) {
+                reservedHoldingsMap = reservationDAO.getReservedHoldingsMap(c, portfolio.getUserId());
+            } catch (Exception ignored) {}
+        }
+        return buildSummary(portfolio, realizedPnl, reservedCash, totalFees, reservedHoldingsMap);
+    }
+
+    public PortfolioSummary buildSummary(Portfolio portfolio, BigDecimal realizedPnl, BigDecimal reservedCash, BigDecimal totalFees, java.util.Map<Long, Integer> reservedHoldingsMap) {
         BigDecimal cash = portfolio.getCash();
         if (cash == null) {
             cash = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
@@ -134,12 +145,7 @@ public class PortfolioService {
 
         for (Holding h : portfolio.getHoldings()) {
             int qty = h.getQuantity();
-            int reservedQty = 0;
-            if (portfolio.getUserId() > 0) {
-                try (Connection c = DBConnection.getConnection()) {
-                    reservedQty = reservationDAO.getTotalReservedHoldings(c, portfolio.getUserId(), h.getStockId());
-                } catch (Exception ignored) {}
-            }
+            int reservedQty = reservedHoldingsMap != null ? reservedHoldingsMap.getOrDefault(h.getStockId(), 0) : 0;
             int availableQty = Math.max(0, qty - reservedQty);
 
             BigDecimal avgBuyPrice = h.getAvgBuyPrice() != null ? h.getAvgBuyPrice() : BigDecimal.ZERO;

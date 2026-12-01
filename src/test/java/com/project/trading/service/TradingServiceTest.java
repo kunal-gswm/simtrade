@@ -78,10 +78,16 @@ public class TradingServiceTest {
     @Test
     
     public void testTx01_InjectedFailureOnBuyRollsBack() throws Exception {
+        System.setProperty("simtrade.faultInjector.enabled", "true");
         FaultInjector.failMidTrade = true;
-        assertThrows(DataAccessException.class, () -> {
-            tradingService.buy(2, 11, 10); // WIPRO
-        });
+        try {
+            assertThrows(DataAccessException.class, () -> {
+                tradingService.buy(2, 11, 10); // WIPRO
+            });
+        } finally {
+            FaultInjector.failMidTrade = false;
+            System.clearProperty("simtrade.faultInjector.enabled");
+        }
         
         try (java.sql.Connection c = com.project.trading.util.DBConnection.getConnection()) {
             com.project.trading.dao.UserDAO userDAO = new com.project.trading.dao.UserDAO();
@@ -97,10 +103,16 @@ public class TradingServiceTest {
     @Test
     
     public void testTx02_InjectedFailureOnSellRollsBack() throws Exception {
+        System.setProperty("simtrade.faultInjector.enabled", "true");
         FaultInjector.failMidTrade = true;
-        assertThrows(DataAccessException.class, () -> {
-            tradingService.sell(3, 3, 10);
-        });
+        try {
+            assertThrows(DataAccessException.class, () -> {
+                tradingService.sell(3, 3, 10);
+            });
+        } finally {
+            FaultInjector.failMidTrade = false;
+            System.clearProperty("simtrade.faultInjector.enabled");
+        }
         
         try (java.sql.Connection c = com.project.trading.util.DBConnection.getConnection()) {
             com.project.trading.dao.UserDAO userDAO = new com.project.trading.dao.UserDAO();

@@ -50,7 +50,7 @@
         <a href="${pageContext.request.contextPath}/admin/stocks">Stocks</a>
         <a href="${pageContext.request.contextPath}/admin/prices" style="font-weight: bold;">Prices & Simulator</a>
         <a href="${pageContext.request.contextPath}/admin/trades">Trades Monitor</a>
-        <a href="${pageContext.request.contextPath}/logout" style="margin-left: auto; color: #dc3545;">Logout</a>
+        <form action="${pageContext.request.contextPath}/logout" method="post" style="margin-left: auto; display: inline;"><input type="hidden" name="csrfToken" value="${csrfToken}" /><button type="submit" style="background:none;border:none;color:#dc3545;cursor:pointer;font:inherit;">Logout</button></form>
     </nav>
 
     <c:if test="${not empty sessionScope.flashSuccess}">

@@ -439,23 +439,28 @@ public class MarketView extends Div {
         };
         updateToggleStyles.run();
 
-        buyToggle.addClickListener(e -> {
-            currentSide[0] = OrderSide.BUY;
-            updateToggleStyles.run();
-        });
-        sellToggle.addClickListener(e -> {
-            currentSide[0] = OrderSide.SELL;
-            updateToggleStyles.run();
-        });
-        sideLayout.add(buyToggle, sellToggle);
-
-        // Order Type Selector
         Select<OrderType> orderTypeSelect = new Select<>();
         orderTypeSelect.setLabel("Order Type");
         orderTypeSelect.setItems(OrderType.values());
         orderTypeSelect.setItemLabelGenerator(OrderType::getDisplayName);
+        orderTypeSelect.setItemEnabledProvider(type -> !(type == OrderType.BRACKET && currentSide[0] == OrderSide.SELL));
         orderTypeSelect.setValue(OrderType.MARKET);
         orderTypeSelect.setWidthFull();
+
+        buyToggle.addClickListener(e -> {
+            currentSide[0] = OrderSide.BUY;
+            updateToggleStyles.run();
+            orderTypeSelect.getDataProvider().refreshAll();
+        });
+        sellToggle.addClickListener(e -> {
+            currentSide[0] = OrderSide.SELL;
+            if (orderTypeSelect.getValue() == OrderType.BRACKET) {
+                orderTypeSelect.setValue(OrderType.LIMIT);
+            }
+            updateToggleStyles.run();
+            orderTypeSelect.getDataProvider().refreshAll();
+        });
+        sideLayout.add(buyToggle, sellToggle);
 
         // Validity Selector
         Select<OrderValidity> validitySelect = new Select<>();

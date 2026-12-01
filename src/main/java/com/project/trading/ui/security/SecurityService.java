@@ -26,10 +26,11 @@ public class SecurityService {
     }
 
     public void authenticate(String username, String password) throws AuthenticationException {
-        User user = userService.login(username, password);
-        AuthUser authUser = new AuthUser(user.getId(), user.getUsername(), user.getRole());
-        
         VaadinServletRequest request = VaadinServletRequest.getCurrent();
+        String clientIp = request != null ? request.getHttpServletRequest().getRemoteAddr() : "local";
+        User user = userService.login(username, password, clientIp);
+        AuthUser authUser = new AuthUser(user.getId(), user.getUsername(), user.getRole());
+
         if (request != null) {
             SessionUtil.login(request.getHttpServletRequest(), authUser);
         }

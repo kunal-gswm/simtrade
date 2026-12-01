@@ -207,6 +207,16 @@ public class OrderDAO {
     }
 
     public void updateFillProgress(Connection c, long orderId, int filledQty, int remQty, BigDecimal avgPrice, OrderStatus status) throws SQLException {
+        Order current = findByIdForUpdate(c, orderId);
+        if (current == null) {
+            throw new SQLException("Order not found: " + orderId);
+        }
+        try {
+            OrderStateMachine.validateTransition(current.getStatus(), status, orderId);
+        } catch (Exception e) {
+            throw new SQLException(e.getMessage(), e);
+        }
+
         String sql = "UPDATE orders SET filled_quantity = ?, remaining_quantity = ?, average_fill_price = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, filledQty);
@@ -215,8 +225,38 @@ public class OrderDAO {
             ps.setString(4, status.name());
             ps.setLong(5, orderId);
             ps.executeUpdate();
-            recordEvent(c, orderId, null, status.name(), "Filled qty: " + filledQty + " @ " + avgPrice);
+            recordEvent(c, orderId, current.getStatus().name(), status.name(), "Filled qty: " + filledQty + " @ " + avgPrice);
         }
+    }
+
+    public List<Order> findExpiredDayOrders(Connection c, java.time.Instant now) throws SQLException {
+        String sql = "SELECT o.*, s.symbol, s.company_name, s.price AS stock_price FROM orders o " +
+                "JOIN stocks s ON o.stock_id = s.id " +
+                "WHERE o.validity = 'DAY' AND o.expiry_time IS NOT NULL AND o.expiry_time <= ? " +
+                "AND o.status IN ('PENDING', 'OPEN', 'TRIGGER_PENDING', 'PARTIALLY_FILLED') " +
+                "ORDER BY o.id ASC";
+        List<Order> list = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setTimestamp(1, Timestamp.from(now));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapOrder(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    public java.util.Set<Long> findActiveStockIds(Connection c) throws SQLException {
+        String sql = "SELECT DISTINCT stock_id FROM orders WHERE status IN ('OPEN', 'TRIGGER_PENDING', 'PARTIALLY_FILLED')";
+        java.util.Set<Long> ids = new java.util.HashSet<>();
+        try (PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                ids.add(rs.getLong(1));
+            }
+        }
+        return ids;
     }
 
     public void recordEvent(Connection c, long orderId, String fromStatus, String toStatus, String reason) throws SQLException {
