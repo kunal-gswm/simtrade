@@ -1,89 +1,127 @@
 <p align="center">
-  <img src="docs/assets/simtrade-logo.svg" alt="SimTrade" width="400" />
+  <img src="docs/assets/brand/simtrade-logo.svg" alt="SimTrade" width="380" />
+</p>
+
+<h1 align="center">SimTrade 3.1.1</h1>
+
+<p align="center">
+  <strong>Java-Based Paper Trading &amp; Order Execution Simulator for Indian Equities</strong>
 </p>
 
 <p align="center">
-  <strong>A Java-Based Paper Trading Platform</strong>
-</p>
-
-<p align="center">
-  <img alt="Java 17" src="https://img.shields.io/badge/Java-17-0F172A?style=flat-square&logo=openjdk&logoColor=white" />
-  <img alt="Maven" src="https://img.shields.io/badge/Maven-3.8+-4F46E5?style=flat-square&logo=apachemaven&logoColor=white" />
-  <img alt="Vaadin 24" src="https://img.shields.io/badge/Vaadin-24.3-2563EB?style=flat-square&logo=vaadin&logoColor=white" />
-  <img alt="MySQL 8" src="https://img.shields.io/badge/MySQL-8.0+-16A34A?style=flat-square&logo=mysql&logoColor=white" />
-  <img alt="Tomcat 10" src="https://img.shields.io/badge/Tomcat-10.1-F59E0B?style=flat-square&logo=apachetomcat&logoColor=white" />
+  <img alt="Java 17" src="https://img.shields.io/badge/Java-17-1B1D23?style=flat-square&logo=openjdk&logoColor=D98A56" />
+  <img alt="Vaadin 24.3" src="https://img.shields.io/badge/Vaadin-24.3-1B1D23?style=flat-square&logo=vaadin&logoColor=D98A56" />
+  <img alt="MySQL 8.0+" src="https://img.shields.io/badge/MySQL-8.0+-1B1D23?style=flat-square&logo=mysql&logoColor=34D399" />
+  <img alt="Tomcat 10.1" src="https://img.shields.io/badge/Tomcat-10.1-1B1D23?style=flat-square&logo=apachetomcat&logoColor=D98A56" />
+  <img alt="Maven 3.8+" src="https://img.shields.io/badge/Maven-3.8+-1B1D23?style=flat-square&logo=apachemaven&logoColor=34D399" />
+  <img alt="JUnit 5" src="https://img.shields.io/badge/Tests-165%20Passing-1B1D23?style=flat-square&logo=junit5&logoColor=34D399" />
 </p>
 
 ---
 
-SimTrade is an educational paper-trading platform that simulates stock market operations in a risk-free environment. Users start with a virtual cash balance of ₹1,00,000, browse a live simulated market, execute buy and sell orders, and track portfolio performance over time. The platform is built as a Java WAR application with a dual-interface architecture: a modern **Vaadin Flow** reactive UI and a legacy **Servlet/JSP** interface, both backed by a shared service and data-access layer connected to MySQL.
+SimTrade is a paper-trading platform built on **Java 17**, **Vaadin Flow 24.3**, **Jakarta Servlet 6 / JSP 3.0**, **HikariCP**, and **MySQL 8**. Users start with a virtual cash balance of ₹1,00,000, inspect live simulated NSE equity quotes and OHLCV candlestick charts, submit paper orders (`MARKET`, `LIMIT`, `STOP_LOSS_MARKET`, `STOP_LOSS_LIMIT`, `TARGET`, and `BRACKET` with OCO exits), and track cash reservations, holdings, and realized/unrealized P&L in real time.
+
+> **Paper-Trading Only:** SimTrade never places real broker orders or processes real money. An optional read-only DhanHQ v2 WebSocket market-data adapter is implemented, but authenticated production DhanHQ live feed delivery remains **NOT VERIFIED** in this environment.
 
 <p align="center">
-  <img src="docs/assets/simtrade-dashboard.svg" alt="SimTrade Dashboard Preview" width="700" />
+  <img src="docs/assets/screenshots/dashboard-desktop.png" alt="SimTrade Overview Dashboard (1440x900)" width="860" />
   <br />
-  <em>Illustrative paper-trading dashboard with simulated data</em>
+  <em>SimTrade 3.1.1 Overview Dashboard (1440x900) — Warm Graphite, Copper &amp; Jade terminal with live simulated market status, portfolio KPIs, capital allocation, and TradingView Lightweight Charts.</em>
 </p>
 
 ---
 
-## Features
+## Feature Overview
 
 <table>
   <tr>
-    <td align="center" width="33%">
-      <img src="docs/assets/market-simulation.svg" width="64" /><br />
-      <strong>Market Simulation</strong><br />
-      <sub>Background thread dynamically adjusts stock prices with randomized volatility to simulate live market conditions.</sub>
+    <td align="center" width="25%">
+      <img src="docs/assets/illustrations/market-data.svg" width="56" alt="Market Data" /><br />
+      <strong>Market Data &amp; Candles</strong><br />
+      <sub>Simulated NSE tick stream, DhanHQ v2 WebSocket adapter (read-only), quote freshness &amp; stale-data guardrails, market-data provenance, and NSE session-aware OHLCV candles (<code>1m</code>, <code>5m</code>, <code>15m</code>, <code>1h</code>, <code>1d</code>).</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="docs/assets/portfolio-management.svg" width="64" /><br />
-      <strong>Portfolio Management</strong><br />
-      <sub>Real-time portfolio valuation with holdings breakdown, available cash, total equity, and unrealized P&amp;L tracking.</sub>
+    <td align="center" width="25%">
+      <img src="docs/assets/illustrations/trade-execution.svg" width="56" alt="Paper Trading Engine" /><br />
+      <strong>Paper Trading Engine</strong><br />
+      <sub><code>MARKET</code>, <code>LIMIT</code>, <code>STOP_LOSS_MARKET</code>, <code>STOP_LOSS_LIMIT</code>, <code>TARGET</code>, and BUY-entry <code>BRACKET</code> orders with OCO exits, <code>DAY</code>/<code>IOC</code> validity, reservation accounting, and state-machine validation.</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="docs/assets/trade-execution.svg" width="64" /><br />
-      <strong>Trade Execution</strong><br />
-      <sub>Synchronized order engine with buy/sell execution, insufficient-funds protection, and quantity validation.</sub>
+    <td align="center" width="25%">
+      <img src="docs/assets/illustrations/portfolio-management.svg" width="56" alt="Portfolio Management" /><br />
+      <strong>Portfolio &amp; Accounting</strong><br />
+      <sub><code>BigDecimal</code> precision for available cash, reserved funds, holdings and reserved quantities, mark-to-market valuation, realized/unrealized P&amp;L, and full order/trade history.</sub>
     </td>
-  </tr>
-  <tr>
-    <td align="center" width="33%">
-      <img src="docs/assets/security-access.svg" width="64" /><br />
-      <strong>Authentication &amp; Access</strong><br />
-      <sub>Session-based login with password hashing, role-based access control (USER/ADMIN), and server-side route guards.</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/assets/dual-interface.svg" width="64" /><br />
-      <strong>Dual Interface</strong><br />
-      <sub>Modern Vaadin Flow UI at <code>/ui/*</code> and legacy Servlet/JSP interface at <code>/app/*</code>, sharing the same backend.</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/assets/market-simulation.svg" width="64" /><br />
-      <strong>Trade History</strong><br />
-      <sub>Complete transaction log with timestamps, quantities, prices, and realized profit/loss for every executed trade.</sub>
+    <td align="center" width="25%">
+      <strong>Security &amp; Operations</strong><br />
+      <sub>PBKDF2-HMAC-SHA256 hashing, CSRF tokens, session-fixation protection, RBAC, bounded <code>LoginRateLimiter</code>, HTTP security headers/CSP, POST-only logout, production <code>FaultInjector</code> lock, and <code>/health</code> &amp; <code>/ready</code> probes.</sub>
     </td>
   </tr>
 </table>
 
 ---
 
-## Architecture
+## Application Screenshots
+
+### Desktop Views (`1440x900`)
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/market-desktop.png" alt="Market Quotes Desktop" width="100%" /><br />
+      <sub><strong>Market Quotes:</strong> Live simulated NSE quote table with Bid/Ask, LTP, 24h change, sector filter, and symbol search.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/stock-detail-desktop.png" alt="Stock Detail & Candlestick Chart Desktop" width="100%" /><br />
+      <sub><strong>Stock Chart &amp; Timeframes:</strong> Selected symbol (<code>RELIANCE</code>) with TradingView Lightweight Charts OHLCV candles and <code>1m</code>/<code>5m</code>/<code>15m</code>/<code>1h</code>/<code>1d</code> selector.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/order-entry-desktop.png" alt="Order Entry Modal Desktop" width="100%" /><br />
+      <sub><strong>Order Entry:</strong> <code>BUY</code>/<code>SELL</code> modal supporting <code>Market</code>, <code>Limit</code>, <code>SL-M</code>, <code>SL</code>, <code>Target</code>, and <code>Bracket</code> orders with estimated order value.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/portfolio-desktop.png" alt="Portfolio & Holdings Desktop" width="100%" /><br />
+      <sub><strong>Portfolio &amp; Holdings:</strong> Available cash, total invested, mark-to-market holdings value, capital allocation bar, and realized/unrealized P&amp;L.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/screenshots/order-history-desktop.png" alt="Order Book & Executions Desktop" width="75%" /><br />
+      <sub><strong>Order Book &amp; Executions:</strong> Active/pending counts, locked margin (reserved funds), order status filters, and execution fill history.</sub>
+    </td>
+  </tr>
+</table>
+
+### Responsive Mobile Views (`390x844`)
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/dashboard-mobile.png" alt="Mobile Dashboard (390x844)" width="260" /><br />
+      <sub><strong>Mobile Dashboard:</strong> Compact navigation drawer, 2-column KPI grid, and responsive candlestick chart.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/market-mobile.png" alt="Mobile Market Quotes (390x844)" width="260" /><br />
+      <sub><strong>Mobile Market Quotes:</strong> Responsive search, sector filter, simulated stream badge, and chart controls.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Architecture Overview
 
 <p align="center">
-  <img src="docs/assets/architecture.svg" alt="SimTrade Architecture" width="600" />
+  <img src="docs/assets/illustrations/architecture.svg" alt="SimTrade 3.1.1 System Architecture" width="840" />
 </p>
 
-The application follows a layered architecture with clean separation of concerns:
-
-| Layer | Responsibility | Key Classes |
+| Layer | Responsibility | Key Components |
 |---|---|---|
-| **Vaadin UI** | Reactive single-page interface. Routes prefixed with `/ui/` | `DashboardView`, `MarketView`, `PortfolioView`, `HistoryView` |
-| **Servlet/JSP UI** | Traditional server-rendered pages. Routes prefixed with `/app/` | `DashboardServlet`, `MarketServlet`, `BuyServlet`, `SellServlet` |
-| **Service** | Business logic, order execution, market simulation | `TradingService`, `PortfolioService`, `StockService`, `UserService` |
-| **DAO** | JDBC-based data access with prepared statements | `UserDAO`, `StockDAO`, `TradeDAO`, `HoldingDAO`, `StatsDAO` |
-| **Database** | MySQL 8.0+ with InnoDB, CHECK constraints, foreign keys | `schema.sql`, `seed.sql` |
-
-The two UI layers are intentionally separated. The Vaadin interface provides a modern reactive experience, while the Servlet/JSP interface satisfies academic requirements for demonstrating traditional Java web technologies including JSTL, JSP fragments (`header.jspf`, `footer.jspf`), and servlet filters.
+| **Vaadin Flow UI** | Reactive trading terminal at `/ui/*` | `DashboardView`, `MarketView`, `OrdersView`, `PortfolioView`, `HistoryView`, `SettingsView`, `AdminToolsView` |
+| **Servlet / JSP UI** | Server-rendered web interface & operational probes | `DashboardServlet`, `MarketServlet`, `LogoutServlet`, `HealthServlet` (`/health`), `ReadinessServlet` (`/ready`) |
+| **Paper Execution & Services** | ACID order placement, reservations, matching, expiry | `OrderService`, `PaperExecutionEngine`, `OrderExpiryService`, `PortfolioService`, `TradingService`, `SimulationCostModel` |
+| **Market Data & Candles** | Quote ingestion, 11-state connection machine, OHLCV aggregation | `MarketDataConnectionManager`, `SimulatorMarketDataProvider`, `DhanLiveMarketDataProvider`, `CandleEngine`, `MarketDataBroadcaster` |
+| **Persistence (DAO + MySQL)** | JDBC prepared statements, row-level locking, InnoDB schema | `OrderDAO`, `ReservationDAO`, `FillDAO`, `CandleDAO`, `UserDAO`, `StockDAO`, `HoldingDAO`, `TradeDAO`, `HikariCP` |
 
 ---
 
@@ -93,9 +131,10 @@ The two UI layers are intentionally separated. The Vaadin interface provides a m
 |---|---|---|
 | Language | Java (JDK) | 17 |
 | Modern UI | Vaadin Flow | 24.3.0 |
-| Legacy UI | Jakarta Servlet API, JSP, JSTL | 6.0.0 / 3.0.x |
+| Charting | TradingView Lightweight Charts | 4.1.3 |
+| Legacy UI & Probes | Jakarta Servlet / JSP / JSTL | 6.0.0 / 3.0.x |
 | Connection Pool | HikariCP | 5.1.0 |
-| Database | MySQL | 8.0+ |
+| Database | MySQL (InnoDB) | 8.0+ |
 | JDBC Driver | MySQL Connector/J | 8.4.0 |
 | Build Tool | Apache Maven | 3.8+ |
 | Application Server | Apache Tomcat | 10.1 |
@@ -103,164 +142,131 @@ The two UI layers are intentionally separated. The Vaadin interface provides a m
 
 ---
 
-## Getting Started
+## Installation & Setup
 
 ### Prerequisites
-
-- **JDK 17** or later
-- **MySQL 8.0+** running locally
+- **JDK 17+**
+- **MySQL 8.0+**
 - **Apache Maven 3.8+**
 - **Apache Tomcat 10.1+**
 
-### 1. Clone the Repository
+### 1. Clone & Initialize Database
+
+> **Warning:** `db/schema.sql` starts with `DROP DATABASE IF EXISTS papertrade`. Back up any existing database before running it.
 
 ```bash
 git clone https://github.com/kunal-gswm/simtrade.git
 cd simtrade
-```
-
-### 2. Create the Database
-
-> **Warning:** The `schema.sql` script begins with `DROP DATABASE IF EXISTS papertrade`. Running it will destroy any existing `papertrade` database. Back up your data if necessary.
-
-```bash
 mysql -u root -p < db/schema.sql
 mysql -u root -p papertrade < db/seed.sql
 ```
 
-This creates the `papertrade` database with four tables (`users`, `stocks`, `holdings`, `trades`) and populates it with seed data including sample stocks and a default admin account.
+### 2. Configure Database Connection
 
-### 3. Configure Database Credentials
-
-Create the file `src/main/resources/db.properties` (this file is git-ignored to prevent credential leakage):
+Create `src/main/resources/db.properties` (git-ignored) or supply `DB_URL`, `DB_USER`, and `DB_PASSWORD` environment variables:
 
 ```properties
-db.url=jdbc:mysql://localhost:3306/papertrade
+db.url=jdbc:mysql://localhost:3306/papertrade?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Kolkata
 db.user=root
 db.password=YOUR_PASSWORD
 ```
 
-For tests, create `src/test/resources/db.properties` pointing to an isolated test database:
+For isolated automated tests, create `src/test/resources/db.properties` pointing to `papertrade_test`.
 
-```properties
-db.url=jdbc:mysql://localhost:3306/papertrade_test
-db.user=root
-db.password=YOUR_PASSWORD
-```
-
-### 4. Build
+### 3. Build & Deploy
 
 ```bash
-mvn clean package -DskipTests
-```
-
-This compiles the Java sources, builds the Vaadin frontend bundle, and produces `target/paper-trading.war`.
-
-### 5. Deploy
-
-Copy the WAR file to your Tomcat `webapps` directory:
-
-```bash
+mvn clean package -Pproduction -DskipTests
 cp target/paper-trading.war $CATALINA_HOME/webapps/
 ```
 
-Start Tomcat and open:
+Start Tomcat and open `http://localhost:8080/paper-trading` (or your configured Tomcat HTTP port).
 
-```
-http://localhost:8080/paper-trading
-```
+---
+
+## Market-Data Configuration
+
+By default, `MarketDataConnectionManager` runs `SimulatorMarketDataProvider` (`PriceSimulator`) so the platform works out of the box with clearly labeled `PAPER SIMULATION` / `SIMULATED DATA STREAM` provenance.
+
+To enable the optional read-only DhanHQ v2 WebSocket adapter, configure environment variables:
+
+- `DHAN_CLIENT_ID` — DhanHQ client identifier
+- `DHAN_ACCESS_TOKEN` — DhanHQ access token
+
+`MarketDataConnectionManager` enforces a strict 11-state connection machine (`NOT_CONFIGURED` through `LIVE` and `STALE`), secret redaction in logs/status messages, and stale-quote order rejection. **Authenticated production DhanHQ market-data delivery remains NOT VERIFIED** in this environment because live broker credentials are not provisioned here.
 
 ---
 
 ## Testing
 
-The project includes an automated JUnit 5 test suite with 57 comprehensive tests covering service logic, financial precision invariants, concurrency, connection pooling, and security filters:
+Run the full automated JUnit 5 suite against `papertrade_test`:
 
 ```bash
 mvn clean test
 ```
 
-| Test Class | Tests | Coverage |
-|---|---|---|
-| `FinancialPrecisionTest` | 3 | BigDecimal calculations, Net Worth & P&L invariants, partial/full sell reconciliation |
-| `PnLCalculatorTest` | 18 | BigDecimal math, rounding half up, scale 2/4 precision, zero division guards |
-| `TradingServiceTest` | 8 | Buy/sell execution, concurrent order handling, insufficient funds, ACID rollbacks |
-| `UserServiceTest` | 8 | Registration, authentication, profile updates, duplicate detection, blocking |
-| `AdminFeaturesTest` | 5 | Admin service operations, user management, stock administration |
-| `DashboardDataTest` | 2 | Dashboard metrics and trade isolation queries |
-| `ServletDataConsistencyTest` | 1 | Persistence consistency between Servlet/JSP services and database |
-| `DatabaseIsolationTest` | 1 | Assertion that tests execute strictly against `papertrade_test` |
-| `ConnectionPoolBenchmarkTest` | 1 | Measured HikariCP vs DriverManager acquisition benchmark (~30x speedup) |
-| `CsrfFilterTest` | 4 | Synchronizer token validation for GET, POST, and header requests |
-| `PasswordUtilTest` | 4 | PBKDF2 with HMAC-SHA256 password hashing and verification |
-| `AdminSecurityTest` | 1 | Admin route access control |
-| `DashboardViewTest` | 1 | Vaadin view route configuration |
-
-Tests run against the `papertrade_test` database configured in `src/test/resources/db.properties`, ensuring the development database (`papertrade`) is never modified during test execution.
+- **Latest verified run (SimTrade 3.1.1):** **165 / 165 tests passing** (0 failures, 0 errors, 0 skipped).
+- Covers order state-machine transitions (`OrderStateMachine`), reservation accounting, `DAY`/`IOC` expiry, `BRACKET` OCO exits, `PaperExecutionEngine` active-stock cache concurrency, `STOP_LOSS_MARKET` slippage buffers, `CandleEngine` aggregation, `LoginRateLimiter` eviction & hard cap, CSRF/security headers, and `HikariCP` connection pooling.
 
 ---
 
-## Security
+## Security & Operations
 
-- **Password storage:** User passwords are hashed using PBKDF2 with HMAC-SHA256 (65,536 iterations, 256-bit key length, 16-byte random salt). Plaintext passwords are never persisted.
-- **CSRF protection:** Synchronizer token filter (`CsrfFilter`) validates tokens on all POST requests across `/app/*`, `/admin/*`, `/trade`, and `/logout`.
-- **Session management:** Authentication state is maintained via HTTP sessions with session ID regeneration on login (`SessionUtil.login`) to prevent session fixation.
-- **Route protection:** Server-side guards (`AuthFilter`) enforce authentication and role separation across all routes. Unauthenticated users are redirected to login.
-- **Role-based access:** Admin routes and operations are strictly restricted to users with the `ADMIN` role.
-- **Credential isolation:** Database credentials (`db.properties`) are excluded from version control via `.gitignore`. An example template is provided in `src/test/resources/db.properties.example`.
+- **Password Hashing:** `PBKDF2WithHmacSHA256` (65,536 iterations, 256-bit key, 16-byte random salt).
+- **CSRF & Session Protection:** Synchronizer token validation (`CsrfFilter`), `HttpSession` ID regeneration on login, and POST-only `/logout`.
+- **RBAC & Rate Limiting:** Server-side `AuthFilter` separating `USER` and `ADMIN` routes, plus `LoginRateLimiter` with periodic expiration eviction and a strict 10,000-key hard cap.
+- **HTTP Security Headers:** `SecurityHeadersFilter` applies `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and Content-Security-Policy headers.
+- **Operational Guardrails:** `FaultInjector` is disabled by default in production (`simtrade.fault.enabled`), and `/health` and `/ready` servlets expose liveness and DB readiness checks.
 
-> **Note:** SimTrade is an educational paper-trading simulator. It does not connect to real financial markets, process real money, or provide investment advice. It is not suitable for production brokerage use.
+---
+
+## Known Limitations
+
+- **DhanHQ Live Feed:** Authenticated live DhanHQ WebSocket market-data delivery is **NOT VERIFIED** without provisioned credentials.
+- **Cost Model:** `SimulationCostModel` uses a simplified brokerage/tax/slippage model for educational paper trading.
+- **Vaadin CSP Exception (`CSP-01`):** `SecurityHeadersFilter` retains `'unsafe-inline'` and `'unsafe-eval'` in `script-src` for Vaadin Flow 24.3 `FlowClient` compatibility.
+- **JVM-Local Rate Limiting (`SEC-CACHE-01`):** `LoginRateLimiter` counters are JVM-local; reverse-proxied deployments should configure Tomcat's `RemoteIpValve` with explicit `internalProxies`.
 
 ---
 
 ## Project Structure
 
-```
+```text
 simtrade/
-├── db/
-│   ├── schema.sql                  # Database DDL
-│   └── seed.sql                    # Sample data
+├── db/                         # MySQL DDL (schema.sql) and demo seed data (seed.sql)
 ├── docs/
-│   └── assets/                     # SVG assets for documentation
+│   ├── README.md               # Documentation index
+│   ├── architecture/           # System architecture map
+│   ├── assets/                 # Brand logo, 1440x900 & 390x844 screenshots, SVG diagrams
+│   ├── audits/                 # Engineering, financial, security & performance audits
+│   └── releases/               # Chronological release audits & patch reports
 ├── src/
-│   ├── main/
-│   │   ├── java/com/project/trading/
-│   │   │   ├── dao/                # JDBC data access objects
-│   │   │   ├── exception/          # Custom exceptions
-│   │   │   ├── filter/             # Servlet filters
-│   │   │   ├── listener/           # Context listeners
-│   │   │   ├── model/              # Domain models
-│   │   │   ├── service/            # Business logic layer
-│   │   │   ├── servlet/            # Legacy servlet controllers
-│   │   │   ├── simulator/          # Market price simulator
-│   │   │   ├── ui/                 # Vaadin Flow views and layouts
-│   │   │   ├── util/               # Utilities (DBConnection, etc.)
-│   │   │   └── web/                # Additional web controllers
-│   │   ├── resources/
-│   │   │   └── db.properties       # Database config (git-ignored)
-│   │   └── webapp/
-│   │       └── WEB-INF/
-│   │           ├── jsp/            # JSP pages and fragments
-│   │           └── web.xml         # Deployment descriptor
-│   └── test/
-│       └── java/com/project/trading/
-│           ├── service/            # Service layer tests
-│           └── ui/                 # UI and security tests
-└── pom.xml                         # Maven build configuration
+│   ├── main/java/com/project/trading/   # Market data, order engine, services, DAOs, UI & servlets
+│   ├── main/resources/                  # Application resources & db.properties.example
+│   ├── main/webapp/                     # JSP views & web.xml
+│   └── test/java/com/project/trading/   # JUnit 5 test suite (165 tests)
+└── pom.xml                     # Maven & Vaadin production build configuration
 ```
 
 ---
 
-## Documentation
+## Documentation & Release History
 
 - **Documentation Index:** [docs/README.md](docs/README.md)
-- **Architecture:** [Architecture Map](docs/architecture/SIMTRADE_ARCHITECTURE_MAP.md) | [SimTrade 2.0 Architecture](docs/architecture.md)
+- **Architecture Map:** [docs/architecture/SIMTRADE_ARCHITECTURE_MAP.md](docs/architecture/SIMTRADE_ARCHITECTURE_MAP.md)
 - **Latest Release (3.1.1):** [SimTrade 3.1.1 Patch Report](docs/releases/3.1/SIMTRADE_3_1_1_PATCH_REPORT.md)
-- **Historical Releases:** [Release Index](docs/releases/README.md)
-- **Latest Audit:** [Full Engineering & Production Readiness Audit (2026-12-01)](docs/audits/2026-12-01/SIMTRADE_FULL_AUDIT_REPORT.md)
+- **Historical Releases:** [docs/releases/README.md](docs/releases/README.md)
+- **Latest Audit (2026-12-01):** [Full Engineering & Production Readiness Audit](docs/audits/2026-12-01/SIMTRADE_FULL_AUDIT_REPORT.md)
+
+| Version | Highlights | Report |
+|---|---|---|
+| **3.1.1** | Active-stock cache race fix (`ORD-CACHE-01`), `SL-M` BUY slippage buffer (`ORD-FEE-01`), `LoginRateLimiter` hard cap & eviction (`SEC-CACHE-01`) | [3.1.1 Patch Report](docs/releases/3.1/SIMTRADE_3_1_1_PATCH_REPORT.md) |
+| **3.1.0** | `OrderStateMachine` enforcement, atomic reservations, `DAY`/`IOC` expiry, `SecurityHeadersFilter`, `/health` & `/ready` | [3.1.0 Release Audit](docs/releases/3.1/SIMTRADE_3_1_0_RELEASE_AUDIT.md) |
+| **3.0.x** | 11-state market-data machine, DhanHQ v2 WebSocket adapter, `CandleEngine`, stale-quote guardrails | [3.0.4 Validation](docs/releases/3.0/SIMTRADE_3_0_4_AUTHENTICATION_VALIDATION.md) |
+| **2.0** | Dual Vaadin Flow / Servlet-JSP architecture, HikariCP + MySQL, PBKDF2 & CSRF | [2.0 Architecture](docs/architecture.md) |
 
 ---
 
-## License
+## Disclaimer & License
 
-No license file has been specified for this repository. All rights are reserved by the author unless otherwise stated.
+SimTrade is an educational paper-trading simulator. It does not execute real broker orders, process real money, or provide investment advice. No license file has been specified for this repository; all rights are reserved by the author unless otherwise stated.
